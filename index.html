@@ -604,16 +604,6 @@ Ouvrir **Linear Regression**.
 
 1. Estimer la différence **Panama − Maine à 1,10 mm** de largeur.
 2. Que prédit le modèle pour cette différence à une autre largeur ?
-3. Ajouter des pentes distinctes :
-
-
-``` r
-m3_interaction &lt;- lm(longueur ~ largeur_c * population,
-                     data=cas3)
-anova(m3,m3_interaction)
-```
-
-Conserver les deux effets principaux et ajouter **largeur_c × population**.
 
 ---
 
@@ -621,9 +611,8 @@ Conserver les deux effets principaux et ajouter **largeur_c × population**.
 
 - À 1,10 mm : écart ajusté de **0,009 mm**.
 - Même écart à une autre largeur **dans le modèle additif**.
-- Ajout de l'interaction : **F(1, 15) = 3,598**, p = 0,077.
 
-&gt; L'incertitude reste importante : ne pas confondre absence de résultat significatif et égalité démontrée des pentes.
+&gt; Le cas 3 reste additif : il n'y a pas d'interaction. Les pentes distinctes sont étudiées séparément dans le cas 4.
 
 Le choix du modèle doit aussi tenir compte de la question et du faible recouvrement.
 
