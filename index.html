@@ -294,13 +294,13 @@ Le modèle décrit environ **83,1 %** de la variation des longueurs moyennes ent
 
 ---
 
-&lt;!-- SPEECH: Intervalles ponctuels sous le modèle, à largeur moyenne donnée. Pour une nouvelle lignée, supposer des conditions et un protocole de mesure comparables. L’agrégation ne permet pas de prédire une mesure individuelle. --&gt;
+&lt;!-- SPEECH: La bande représente l’incertitude sur la longueur moyenne prédite à chaque largeur. Nous restons dans le domaine des largeurs observées. --&gt;
 
-## Prédire pour une nouvelle lignée
+## Prédire une longueur moyenne
 
 &lt;img src="index_files/figure-html/intervalles-prediction-1.png" alt="" width="100%" /&gt;
 
-L'IP concerne la **moyenne d'une nouvelle lignée comparable**, pas une mouche.
+La bande représente l'**IC à 95 % de la longueur moyenne** prédite. Elle mesure l'incertitude sur cette moyenne estimée.
 
 ---
 
@@ -345,7 +345,6 @@ Les résultats fréquentistes doivent retrouver ceux de R pour le même modèle 
 1. Estimer la pente et son IC à 95 %.
 2. Expliquer la variation associée à **+0,01 mm de largeur**.
 3. Prédire la longueur moyenne pour une largeur de **1,10 mm**.
-4. Distinguer l'IC de la moyenne et l'IP pour une **nouvelle lignée**.
 
 Utiliser R, JASP ou jamovi ; vérifier que les deux variables sont quantitatives.
 
@@ -357,16 +356,13 @@ Utiliser R, JASP ou jamovi ; vérifier que les deux variables sont quantitatives
 ``` r
 nouveau &lt;- data.frame(largeur=1.10)
 predict(m1,nouveau,interval="confidence")
-predict(m1,nouveau,interval="prediction")
 ```
 
 | À 1,10 mm de largeur | Estimation / intervalle en mm |
 |:--|:--|
 | Moyenne prédite | 1,642 |
 | IC à 95 % de la moyenne | [1,629 ; 1,655] |
-| IP à 95 % pour une nouvelle lignée | [1,585 ; 1,699] |
 
-Une nouvelle lignée peut s'écarter de la moyenne décrite par la droite.
 
 ---
 
