@@ -1,0 +1,14 @@
+.small-text {
+    font-size: 14px;
+}
+
+.tiny-code {
+    font-size: 12px;
+    line-height: 1.15;
+}
+
+.tiny-code-slide .remark-code,
+.tiny-code-slide .remark-code-line {
+    font-size: 12px;
+    line-height: 1.15;
+}

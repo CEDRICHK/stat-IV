@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="fr" xml:lang="fr">
+  <head>
+    <title>Régressions et modèles linéaires</title>
+    <meta charset="utf-8" />
+    <meta name="author" content="Cédric Hassen-Khodja" />
+    <meta name="date" content="2026-12-10" />
+    <script src="libs/header-attrs/header-attrs.js"></script>
+    <script src="libs/xaringanExtra-progressBar/progress-bar.js"></script>
+    <link rel="stylesheet" href="xaringan-themer.css" type="text/css" />
+    <link rel="stylesheet" href="custom-style.css" type="text/css" />
+  </head>
+  <body>
+    <textarea id="source">
+class: center, middle, inverse, title-slide
+
+.title[
+# Régressions et modèles linéaires
+]
+.author[
+### Cédric Hassen-Khodja
+]
+.date[
+### 2026-12-10
+]
+
+---
+
+
+
+
+<style>.xe__progress-bar__container {
+  top:0;
+  opacity: 1;
+  position:absolute;
+  right:0;
+  left: 0;
+}
+.xe__progress-bar {
+  height: 10px;
+  background-color: #0051BA;
+  width: calc(var(--slide-current) / var(--slide-total) * 100%);
+}
+.remark-visible .xe__progress-bar {
+  animation: xe__progress-bar__wipe 200ms forwards;
+  animation-timing-function: cubic-bezier(.86,0,.07,1);
+}
+@keyframes xe__progress-bar__wipe {
+  0% { width: calc(var(--slide-previous) / var(--slide-total) * 100%); }
+  100% { width: calc(var(--slide-current) / var(--slide-total) * 100%); }
+}</style>
+
+&lt;!-- SPEECH: Partir d’une mesure rencontrée à MRI. La question et l’unité d’analyse viennent avant le logiciel. --&gt;
+
+## Objectifs de la session
+
+- Traduire une **question biologique** en modèle.
+- Lire une **pente**, une différence ajustée et leurs incertitudes.
+- Examiner les **résidus** et les limites du modèle.
+- Comprendre une **interaction**.
+- Refaire l'analyse dans **R et JASP ou jamovi**.
+
+&gt; Un fil conducteur : des mesures de morphologie issues d'une publication.
+
+---
+
+## Des tests statistiques aux modèles linéaires
+
+Nous avons comparé des groupes avec les **tests t et les ANOVA**.
+
+Nous allons maintenant étudier comment une mesure quantitative varie avec :
+
+- une variable quantitative : **régression simple** ;
+- plusieurs variables quantitatives : **régression multiple** ;
+- un groupe et une variable quantitative : **ANCOVA** ;
+- une combinaison de variables : **interaction**.
+
+---
+
+&lt;!-- SPEECH: Publication en ligne le 17 décembre 2020, volume de février 2021. Les auteurs analysent les mesures transformées en logarithmes et tiennent compte des génotypes ; notre question et notre unité d’analyse diffèrent. --&gt;
+
+## Une étude publiée en microscopie
+
+**Sarikaya et al. — Ecology and Evolution, 11, 1334–1343 (2021).**
+
+*Sex and tissue-specific evolution of developmental plasticity in Drosophila melanogaster.*
+
+- Ailes et fémurs de drosophiles de deux populations : **Maine et Panama**.
+- Préparations sur lame, imagerie au microscope Leica ; mesure du fémur avec **ImageJ**.
+- Étude des variations de taille selon le sexe, la nutrition et la température.
+
+[Article : doi:10.1002/ece3.7136](https://doi.org/10.1002/ece3.7136) · [Données : Dryad](https://doi.org/10.25338/B81K92) · [Dépôt des auteurs](https://github.com/JMCridland/SexandTissueSpecificEvolutioninDmel)
+
+**Nos exercices sont des réanalyses pédagogiques**, pas une reproduction des tests de l'article.
+
+---
+
+&lt;!-- SPEECH: Faire repérer les premiers groupes dans la colonne Female, à 21 °C et 100 %. Les astérisques sont ceux de la publication ; ils ne décrivent pas les modèles du cours. Les panneaux a et b représentent les ailes, c et d les fémurs selon leurs axes. --&gt;
+
+## Le résultat dans son contexte
+
+.pull-left[
+&lt;img src="Sources/figure1.jpg" alt="Figure 1 : longueurs des ailes et fémurs selon le sexe, la population et les conditions d’élevage" style="height:390px; width:auto; display:block; margin:auto;"&gt;
+]
+.pull-right[
+**Figure 1 de l'article.**
+
+Les tailles varient avec les conditions d'élevage et la population.
+
+Pour le cours, nous retenons une seule condition :
+
+- **femelles** ;
+- **21 °C** ;
+- **milieu standard, 100 %**.
+
+Sarikaya et al., figure 1, © auteurs, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Figure reproduite sans modification.
+]
+
+---
+
+&lt;!-- SPEECH: Les échantillons proviennent de 3 à 5 flacons par génotype. Aucun identifiant de flacon n’est disponible dans les fichiers retenus. Les moyennes par lignée évitent de compter chaque mouche comme réplication indépendante de la population. --&gt;
+
+## Les données du cours
+
+**19 lignées : 10 Maine et 9 Panama. Une ligne = une moyenne par lignée.**
+
+- `longueur`, `largeur` : dimensions moyennes de l'aile, en **mm**.
+- `femur` : longueur moyenne du fémur, en **mm**.
+- `population` : Maine ou Panama ; `lignee` : identifiant.
+- `n_ailes`, `n_femurs` : nombres de mesures utilisées.
+
+Les quatre CSV contiennent **les mêmes lignées**, pour quatre questions successives.
+
+Les fichiers CSV sont fournis dans le dossier `Cas_Etude` du dépôt.
+
+---
+
+
+## Vous connaissez déjà des modèles linéaires
+
+| Prédicteur | Exemple | Analyse familière |
+|:--|:--|:--|
+| Deux groupes | Témoin / traité | Test t de Student¹ |
+| Plusieurs groupes | Trois traitements | ANOVA classique |
+| Quantitatif | Concentration | Régression linéaire |
+| Groupe + quantitatif | Traitement + concentration | ANCOVA |
+
+¹ Deux groupes indépendants, variances supposées égales. L'équivalence ne s'applique pas telle quelle à Welch ni aux mesures appariées.
+
+---
+
+## La régression linéaire simple
+
+### Principe
+
+Expliquer une **variable quantitative Y** par une **variable quantitative X**.
+
+- Exemple : longueur moyenne d'aile en fonction de sa largeur moyenne.
+- Estimer une **pente**, avec ses unités et son intervalle de confiance.
+- Examiner les données avant d'interpréter le résultat.
+
+---
+
+### Cas d'étude 1
+
+&gt; Les lignées dont les ailes sont plus larges ont-elles aussi des ailes plus longues ?
+
+
+``` r
+cas1 &lt;- read.csv("Cas_Etude/cas1_regression_simple.csv")
+```
+
+- Réponse **Y** : `longueur` (mm).
+- Prédicteur **X** : `largeur` (mm).
+- **19 points**, un par lignée ; `lignee` n'est pas un prédicteur.
+
+Une association morphologique ne signifie pas que la largeur cause la longueur.
+
+---
+
+&lt;!-- SPEECH: Faire examiner tendance, dispersion et étendue. Ne pas confondre dispersion entre lignées et variabilité entre mouches. --&gt;
+
+## Commencer par regarder les données
+
+&lt;img src="index_files/figure-html/nuage-cas1-1.png" alt="" width="100%" /&gt;
+
+Chaque point résume plusieurs mesures d'une même lignée.
+
+---
+
+## Corrélation et régression
+
+.pull-left[
+### Corrélation
+
+- Résume une association linéaire.
+- **r** est sans unité.
+- Symétrique entre X et Y.
+]
+.pull-right[
+### Régression
+
+- Modélise **Y en fonction de X**.
+- La pente est ici en **mm/mm**.
+- Donne une moyenne prédite et une incertitude.
+]
+
+&lt;div style="clear:both"&gt;&lt;/div&gt;
+
+Ni une corrélation ni une régression ne suffisent, seules, à établir une causalité.
+
+---
+
+## Une droite et une variabilité autour
+
+**Yᵢ = β₀ + β₁ Xᵢ + εᵢ**
+
+| Élément | Lecture biologique |
+|:--|:--|
+| β₀ : constante | Longueur prévue à largeur nulle : hors domaine ici |
+| β₁ : pente | Variation de longueur pour +1 mm de largeur |
+| εᵢ : erreur | Écart de la lignée à la moyenne du modèle |
+
+Les paramètres sont inconnus ; les données donnent des **estimations**.
+
+Pour interpréter une variation réaliste, on utilisera **+0,01 mm de largeur**.
+
+---
+
+## Ajuster la droite : les moindres carrés
+
+&lt;img src="index_files/figure-html/residus-segments-1.png" alt="" width="100%" /&gt;
+
+On minimise la **somme des carrés des résidus** : observation − prédiction.
+
+---
+
+### Résolution du cas d'étude 1
+
+
+``` r
+m1 &lt;- lm(longueur ~ largeur, data=cas1)
+summary(m1)
+confint(m1)
+```
+
+- `longueur ~ largeur` : expliquer Y par X.
+- `summary()` : coefficients, tests, R².
+- `confint()` : intervalles de confiance des coefficients.
+
+&gt; Le modèle contient une constante par défaut.
+
+---
+
+### Résolution du cas d'étude 1 — résultats
+
+
+|Terme     |Estimation |IC à 95 %        |t     |p       |
+|:---------|:----------|:----------------|:-----|:-------|
+|Constante |0,099      |[-0,257 ; 0,455] |0,586 |= 0,566 |
+|Largeur   |1,403      |[1,079 ; 1,726]  |9,149 |&lt; 0,001 |
+
+**Longueur prédite = 0,099 + 1,403 × largeur**
+
+Le test de la pente examine **H₀ : β₁ = 0**, sous les hypothèses du modèle.
+
+---
+
+### Interprétation et rédaction
+
+&gt; Entre lignées, +0,01 mm de largeur moyenne d'aile est associé à **0,0140 mm** de longueur moyenne supplémentaire, IC à 95 % **[0,011 ; 0,017]**.
+
+- Pente : **1,403 mm/mm**, p &lt; 0,001.
+- Domaine observé : largeurs de **1,044 à 1,193 mm**.
+- Relation entre moyennes de lignées, dans la condition retenue.
+
+La population peut contribuer à cette association : nous y reviendrons.
+
+---
+
+&lt;!-- SPEECH: Avec une constante, en régression simple R² = r². L’article indique un R² de 0,88 pour la relation longueur-largeur sur ses mesures appariées ; nous analysons un sous-ensemble agrégé différent. --&gt;
+
+## R² : quelle part de variation est décrite ?
+
+**R² = 1 − variation résiduelle / variation totale**
+
+Ici, **R² = 0,831**.
+
+Le modèle décrit environ **83,1 %** de la variation des longueurs moyennes entre les 19 lignées.
+
+- Un R² élevé ne démontre ni causalité ni validité du modèle.
+- Le R² d'apprentissage ne mesure pas à lui seul la qualité des prédictions futures.
+- Ce R² n'est pas celui publié sur les mesures individuelles.
+
+---
+
+&lt;!-- SPEECH: Intervalles ponctuels sous le modèle, à largeur moyenne donnée. Pour une nouvelle lignée, supposer des conditions et un protocole de mesure comparables. L’agrégation ne permet pas de prédire une mesure individuelle. --&gt;
+
+## Prédire pour une nouvelle lignée
+
+&lt;img src="index_files/figure-html/intervalles-prediction-1.png" alt="" width="100%" /&gt;
+
+L'IP concerne la **moyenne d'une nouvelle lignée comparable**, pas une mouche.
+
+---
+
+## Exercice — Cas d'étude 1
+
+### Sous JASP (pas à pas)
+
+1. Ouvrir `cas1_regression_simple.csv`.
+2. `Regression → Linear Regression`, dans la partie **classique**.
+3. `Dependent Variable` : **longueur** ; `Covariates` : **largeur**.
+4. Conserver **Method: Enter**.
+5. `Statistics` : demander les **IC des coefficients** et lire le **R²**.
+6. `Plots` : **Residuals vs. predicted** et **Q-Q plot standardized residuals**.
+
+À relever : pente, IC à 95 %, p-value, R² et allure des résidus.
+
+[Interface officielle JASP](https://github.com/jasp-stats/jaspRegression/blob/master/inst/qml/RegressionLinear.qml). Intitulés anglais ; traduction et emplacement selon la version.
+
+---
+
+## Exercice — Cas d'étude 1
+
+### Sous jamovi (pas à pas)
+
+1. Ouvrir le même fichier CSV.
+2. `Analyses → Regression → Linear Regression`.
+3. `Dependent Variable` : **longueur** ; `Covariates` : **largeur**.
+4. `Model Fit` : **R²**, R² ajusté, test global du modèle.
+5. `Model Coefficients` : **Confidence interval**.
+6. `Assumption Checks` : **Residual plots** et **Q-Q plot**.
+
+Les résultats fréquentistes doivent retrouver ceux de R pour le même modèle et les mêmes observations.
+
+[Documentation jamovi](https://docs.jamovi.org/jmv/jmv_linReg.html). Intitulés anglais ; traduction et emplacement selon la version.
+
+---
+
+## Exercice — Cas d'étude 1
+
+### Questions
+
+1. Estimer la pente et son IC à 95 %.
+2. Expliquer la variation associée à **+0,01 mm de largeur**.
+3. Prédire la longueur moyenne pour une largeur de **1,10 mm**.
+4. Distinguer l'IC de la moyenne et l'IP pour une **nouvelle lignée**.
+
+Utiliser R, JASP ou jamovi ; vérifier que les deux variables sont quantitatives.
+
+---
+
+### Correction du cas d'étude 1
+
+
+``` r
+nouveau &lt;- data.frame(largeur=1.10)
+predict(m1,nouveau,interval="confidence")
+predict(m1,nouveau,interval="prediction")
+```
+
+| À 1,10 mm de largeur | Estimation / intervalle en mm |
+|:--|:--|
+| Moyenne prédite | 1,642 |
+| IC à 95 % de la moyenne | [1,629 ; 1,655] |
+| IP à 95 % pour une nouvelle lignée | [1,585 ; 1,699] |
+
+Une nouvelle lignée peut s'écarter de la moyenne décrite par la droite.
+
+---
+
+### Conditions d’utilisation
+
+- **Forme de la moyenne** : une droite décrit-elle la relation ?
+- **Indépendance** : les observations apportent-elles une information distincte ?
+- **Variance constante** : la dispersion est-elle comparable le long de la droite ?
+- **Erreurs normales** : hypothèse de l'inférence classique exacte en petit échantillon.
+
+La normalité concerne les **erreurs conditionnellement aux prédicteurs**, pas la distribution de X ou de Y prise isolément.
+
+---
+
+## Cas 1 — Deux graphiques complémentaires
+
+&lt;img src="index_files/figure-html/diagnostics-cas1-1.png" alt="" width="100%" /&gt;
+
+Rechercher une structure marquée, un éventail ou des écarts extrêmes ; juger leur ampleur et leurs conséquences.
+
+---
+
+## Un problème visible : quelle réponse ?
+
+| Observation | Interprétation possible | Suite à envisager |
+|:--|:--|:--|
+| Courbe dans les résidus | Moyenne mal décrite | Forme non linéaire motivée par le phénomène |
+| Dispersion en éventail | Variance non constante | Transformation pertinente, variance modélisée ou IC robustes |
+| Point très influent | Mesure atypique ou zone peu renseignée | Vérifier l'observation et comparer les analyses |
+| Mesures regroupées par échantillon | Dépendance | Prendre en compte l'échantillon / un modèle mixte |
+
+&gt; Une observation ne se supprime pas simplement parce qu'elle modifie la p-value.
+
+---
+
+
+## La régression linéaire multiple
+
+### Principe
+
+Expliquer une variable quantitative par **plusieurs prédicteurs**.
+
+- Estimer l'association avec chaque prédicteur, **à valeurs données des autres**.
+- Examiner la colinéarité et les résidus.
+- Comparer des modèles qui répondent à une question définie.
+
+---
+
+### Cas d'étude 2
+
+&gt; La longueur moyenne du fémur apporte-t-elle de l'information sur celle de l'aile, **à largeur moyenne d'aile donnée** ?
+
+**Mêmes 19 lignées**, mêmes conditions d'élevage.
+
+
+``` r
+cas2 &lt;- read.csv("Cas_Etude/cas2_regression_multiple.csv")
+m2 &lt;- lm(longueur ~ largeur + femur, data=cas2)
+summary(m2)
+confint(m2)
+```
+
+L'aile et le fémur sont reliés **au niveau de la lignée**, pas de la mouche.
+
+---
+
+### Résolution du cas d'étude 2 — résultats
+
+
+|Terme     |Estimation |IC à 95 %        |t      |p       |
+|:---------|:----------|:----------------|:------|:-------|
+|Constante |-0,047     |[-0,711 ; 0,617] |-0,151 |= 0,882 |
+|Largeur   |1,306      |[0,809 ; 1,802]  |5,574  |&lt; 0,001 |
+|Fémur     |0,418      |[-1,170 ; 2,006] |0,558  |= 0,584 |
+
+- `largeur` : association avec la longueur d'aile, à fémur donné.
+- `femur` : association avec la longueur d'aile, à largeur donnée.
+- La constante correspond à des dimensions nulles, **hors domaine**.
+
+R² = **0,834** ; R² ajusté = **0,814**.
+
+---
+
+## Ajouter le fémur apporte-t-il de l'information ?
+
+Comparer les modèles sur les **mêmes 19 lignées** :
+
+
+``` r
+m2_reduit &lt;- lm(longueur ~ largeur, data=cas2)
+anova(m2_reduit,m2)
+```
+
+| Modèle | Prédicteurs | R² |
+|:--|:--|:--|
+| Réduit | Largeur | 0,831 |
+| Complet | Largeur + fémur | 0,834 |
+
+**F(1, 16) = 0,312**, p = 0,584.
+
+L'amélioration est limitée ; le R² augmente même si l'apport est incertain.
+
+---
+
+## Exercice — Cas d'étude 2
+
+1. Réponse : `longueur` ; covariables : `largeur` et `femur`.
+2. Donner la variation prévue pour **+0,01 mm de fémur**, à largeur donnée.
+3. Lire son IC : permet-il une conclusion précise ?
+4. Examiner les **VIF** : les prédicteurs sont-ils redondants ?
+
+**JASP :** `Statistics → Coefficients → Tolerance and VIF`.
+
+**jamovi :** `Assumption Checks → Collinearity statistics`.
+
+Une forte colinéarité rend difficile la séparation des contributions individuelles.
+
+---
+
+&lt;!-- SPEECH: Avec exactement deux prédicteurs, VIF = 1/(1-r²). Les associations entre moyennes de lignées ne sont pas des associations entre organes d’une même mouche. --&gt;
+
+### Correction du cas d'étude 2
+
+- Pour **+0,01 mm de fémur** : variation de longueur d'aile estimée à **0,0042 mm**.
+- IC à 95 % : **[-0,012 ; 0,020] mm**.
+- Corrélation largeur–fémur : **0,744**.
+- VIF : **2,239** pour chacun des deux prédicteurs.
+
+&gt; L'IC inclut zéro : l'association ajustée est peu précise. Cela ne démontre pas une absence de relation biologique.
+
+---
+
+## L'analyse de covariance : ANCOVA
+
+### Principe
+
+Combiner un **facteur** et une **covariable quantitative**.
+
+- Comparer les groupes à une même valeur de la covariable.
+- Le modèle additif suppose des **pentes communes**.
+- La différence ajustée s'interprète dans les unités de la réponse.
+
+---
+
+### Cas d'étude 3
+
+&gt; À largeur moyenne d'aile donnée, la longueur moyenne diffère-t-elle entre **Panama et Maine** ?
+
+**10 lignées Maine et 9 Panama**, toujours les mêmes 19 observations.
+
+- Covariable : `largeur`.
+- Facteur : `population`.
+- Modèle additif : **une pente commune**, un écart vertical constant.
+
+Examiner le **recouvrement des largeurs** avant d'interpréter un écart ajusté.
+
+---
+
+&lt;!-- SPEECH: Le centrage change la constante, pas les prédictions. 1,10 mm est proche de la zone commune ; les domaines des deux populations se recouvrent peu. --&gt;
+
+## Coder le groupe et choisir une origine utile
+
+**G = 0** pour Maine ; **G = 1** pour Panama.
+
+**C = largeur − 1,10** : C vaut 0 à **1,10 mm**.
+
+**Y = β₀ + β₁ C + β₂ G + ε**
+
+- **β₀** : longueur moyenne prévue pour Maine à 1,10 mm de largeur.
+- **β₁** : pente commune, en mm/mm.
+- **β₂** : différence **Panama − Maine**, à largeur donnée.
+
+`largeur_c` est déjà calculée dans les CSV.
+
+---
+
+### Résolution du cas d'étude 3
+
+
+``` r
+cas3 &lt;- read.csv("Cas_Etude/cas3_ancova.csv")
+cas3$population &lt;- factor(cas3$population,
+                         levels=c("Maine","Panama"))
+m3 &lt;- lm(longueur ~ largeur_c + population, data=cas3)
+summary(m3)
+confint(m3)
+```
+
+**Référence : Maine.** `populationPanama` représente **Panama − Maine**.
+
+---
+
+### Interprétation et rédaction
+
+
+|Terme           |Estimation |IC à 95 %        |t       |p       |
+|:---------------|:----------|:----------------|:-------|:-------|
+|Constante       |1,638      |[1,614 ; 1,662]  |146,060 |&lt; 0,001 |
+|Largeur centrée |1,488      |[0,951 ; 2,025]  |5,873   |&lt; 0,001 |
+|Panama − Maine  |0,009      |[-0,034 ; 0,051] |0,427   |= 0,675 |
+
+Écart ajusté **Panama − Maine** : **0,009 mm**, IC à 95 % **[-0,034 ; 0,051]**.
+
+L'IC inclut zéro : ces données n'établissent pas une différence ajustée nette.
+
+Dans le modèle additif, cet écart est **constant à largeur donnée**.
+
+---
+
+&lt;!-- SPEECH: Chaque droite est tracée uniquement sur le domaine de sa population. Les pentes sont parallèles parce que le modèle l’impose ; le graphique ne prouve pas l’hypothèse. --&gt;
+
+## Cas 3 — Deux droites parallèles
+
+&lt;img src="index_files/figure-html/graphique-cas3-1.png" alt="" width="100%" /&gt;
+
+Le faible recouvrement des largeurs limite la comparaison ajustée.
+
+---
+
+## Exercice — Cas d'étude 3
+
+### Sous JASP ou jamovi (pas à pas)
+
+Ouvrir **Linear Regression**.
+
+1. Réponse : `longueur`.
+2. Covariable : `largeur_c` ; facteur : `population`.
+3. Modèle : **largeur_c + population**, sans interaction.
+4. Choisir **Maine comme référence** lorsque le réglage est disponible.
+5. Lire le contraste Panama − Maine, son IC et les résidus.
+
+**Autre entrée :** `ANOVA → ANCOVA` ; vérifier le codage des contrastes avant de comparer les coefficients avec R.
+
+---
+
+## Exercice — Cas d'étude 3
+
+### Questions
+
+1. Estimer la différence **Panama − Maine à 1,10 mm** de largeur.
+2. Que prédit le modèle pour cette différence à une autre largeur ?
+3. Ajouter des pentes distinctes :
+
+
+``` r
+m3_interaction &lt;- lm(longueur ~ largeur_c * population,
+                     data=cas3)
+anova(m3,m3_interaction)
+```
+
+Conserver les deux effets principaux et ajouter **largeur_c × population**.
+
+---
+
+### Correction du cas d'étude 3
+
+- À 1,10 mm : écart ajusté de **0,009 mm**.
+- Même écart à une autre largeur **dans le modèle additif**.
+- Ajout de l'interaction : **F(1, 15) = 3,598**, p = 0,077.
+
+&gt; L'incertitude reste importante : ne pas confondre absence de résultat significatif et égalité démontrée des pentes.
+
+Le choix du modèle doit aussi tenir compte de la question et du faible recouvrement.
+
+---
+
+## L'interaction entre deux prédicteurs
+
+### Principe
+
+La relation entre une variable et la réponse **dépend d'une autre variable**.
+
+- Ici : la pente largeur–longueur peut dépendre de la population.
+- Le coefficient d'interaction mesure une **différence de pentes**.
+- Conserver les effets principaux et représenter les prédictions.
+
+**Cas 4 : les mêmes données**, pour interpréter le modèle avec interaction.
+
+---
+
+### Cas d'étude 4
+
+&lt;img src="index_files/figure-html/graphique-cas4-1.png" alt="" width="100%" /&gt;
+
+Des pentes estimées différentes ne suffisent pas à établir une interaction.
+
+---
+
+## Écrire une interaction
+
+**Y = β₀ + β₁ C + β₂ G + β₃ C × G + ε**
+
+Avec **C = largeur − 1,10** et **G = 0 / 1** :
+
+| Population | Moyenne prédite |
+|:--|:--|
+| Maine : G = 0 | β₀ + β₁ C |
+| Panama : G = 1 | (β₀ + β₂) + (β₁ + β₃) C |
+
+**β₃ est la différence de pentes.**
+
+β₂ est la différence Panama − Maine **à 1,10 mm de largeur**.
+
+---
+
+### Résolution du cas d'étude 4
+
+
+``` r
+cas4 &lt;- read.csv("Cas_Etude/cas4_interaction.csv")
+cas4$population &lt;- factor(cas4$population,
+                         levels=c("Maine","Panama"))
+m4 &lt;- lm(longueur ~ largeur_c * population, data=cas4)
+```
+
+
+|Terme           |Estimation |IC à 95 %        |t       |p       |
+|:---------------|:----------|:----------------|:-------|:-------|
+|Constante       |1,644      |[1,621 ; 1,667]  |150,801 |&lt; 0,001 |
+|Largeur centrée |1,270      |[0,713 ; 1,827]  |4,857   |&lt; 0,001 |
+|Panama − Maine  |0,033      |[-0,015 ; 0,082] |1,461   |= 0,165 |
+|Interaction     |1,130      |[-0,140 ; 2,400] |1,897   |= 0,077 |
+
+`A * B` développe **`A + B + A:B`** : effets principaux **et** interaction.
+
+---
+
+### Interprétation et rédaction
+
+
+``` r
+m4_additif &lt;- lm(longueur ~ largeur_c + population, data=cas4)
+anova(m4_additif,m4)
+```
+
+**F(1, 15) = 3,598**, p = 0,077.
+
+Différence de pentes : **1,130 mm/mm**, IC à 95 % **[-0,140 ; 2,400]**.
+
+&gt; L'IC contient zéro et des différences importantes : la précision ne permet pas de trancher nettement.
+
+---
+
+## Exercice — Cas d'étude 4
+
+### Sous JASP ou jamovi (pas à pas)
+
+**JASP :** `Linear Regression → Model`.
+
+**jamovi :** `Linear Regression → Model Builder`.
+
+1. Réponse : `longueur` ; covariable : `largeur_c` ; facteur : `population`.
+2. Conserver les deux effets principaux.
+3. Ajouter **largeur_c × population**.
+4. Lire l'interaction et son IC ; vérifier la référence **Maine**.
+
+**Alternative ANCOVA :** même ajout dans le panneau `Model`.
+
+---
+
+## Exercice — Cas d'étude 4
+
+### Questions
+
+1. Donner la pente pour **Maine**, puis pour **Panama**.
+2. Calculer la différence Panama − Maine à **1,10 mm** de largeur.
+3. Pourquoi cette différence n'est-elle plus constante ?
+4. À **1,18 mm**, dispose-t-on de données des deux populations ?
+
+Différence prédite : **β₂ + β₃ × (largeur − 1,10)**.
+
+Calculer une valeur n'assure pas que les données permettent de l'interpréter.
+
+---
+
+### Correction du cas d'étude 4
+
+- Pente Maine : **1,270 mm/mm**.
+- Pente Panama : **2,400 mm/mm**.
+- Écart à 1,10 mm : **0,033 mm**.
+- À 1,18 mm : aucune lignée Panama observée ; comparer implique une **extrapolation**.
+
+Le coefficient de population décrit l'écart **à la largeur de centrage**.
+
+Pour l'IC d'une somme de coefficients, il faut leur covariance : on ne somme pas les bornes des IC.
+
+---
+
+## Quelle formule pour quelle question ?
+
+| Question | Formule R |
+|:--|:--|
+| Une association longueur–largeur ? | `longueur ~ largeur` |
+| Ajouter la longueur du fémur ? | `longueur ~ largeur + femur` |
+| Comparer les populations à largeur donnée ? | `longueur ~ largeur_c + population` |
+| Des pentes différentes selon la population ? | `longueur ~ largeur_c * population` |
+
+**Même étude, mêmes lignées ; quatre questions différentes.**
+
+Ces analyses pédagogiques ne remplacent pas le modèle expérimental complet de l'article.
+
+---
+
+## À retenir
+
+1. Définir la **question** et l'**unité indépendante**.
+2. Regarder les données et le domaine étudié.
+3. Lire les **coefficients avec leurs unités et leurs intervalles**.
+4. Examiner les résidus et les observations influentes.
+5. Préciser le modèle, ses limites et le contexte de la conclusion.
+
+&gt; Un résultat utile explique **combien**, **à quelle incertitude** et **dans quelles conditions**.
+    </textarea>
+<style data-target="print-only">@media screen {.remark-slide-container{display:block;}.remark-slide-scaler{box-shadow:none;}}</style>
+<script src="assets/remark-latest.min.js"></script>
+<script>var slideshow = remark.create({
+  "slideNumberFormat": "%current%",
+  "highlightStyle": "github",
+  "highlightLines": true,
+  "ratio": "16:9",
+  "countIncrementalSlides": true
+});
+if (window.HTMLWidgets) slideshow.on('afterShowSlide', function (slide) {
+  window.dispatchEvent(new Event('resize'));
+});
+(function(d) {
+  var s = d.createElement("style"), r = d.querySelector(".remark-slide-scaler");
+  if (!r) return;
+  s.type = "text/css"; s.innerHTML = "@page {size: " + r.style.width + " " + r.style.height +"; }";
+  d.head.appendChild(s);
+})(document);
+
+(function(d) {
+  var el = d.getElementsByClassName("remark-slides-area");
+  if (!el) return;
+  var slide, slides = slideshow.getSlides(), els = el[0].children;
+  for (var i = 1; i < slides.length; i++) {
+    slide = slides[i];
+    if (slide.properties.continued === "true" || slide.properties.count === "false") {
+      els[i - 1].className += ' has-continuation';
+    }
+  }
+  var s = d.createElement("style");
+  s.type = "text/css"; s.innerHTML = "@media print { .has-continuation { display: none; } }";
+  d.head.appendChild(s);
+})(document);
+// delete the temporary CSS (for displaying all slides initially) when the user
+// starts to view slides
+(function() {
+  var deleted = false;
+  slideshow.on('beforeShowSlide', function(slide) {
+    if (deleted) return;
+    var sheets = document.styleSheets, node;
+    for (var i = 0; i < sheets.length; i++) {
+      node = sheets[i].ownerNode;
+      if (node.dataset["target"] !== "print-only") continue;
+      node.parentNode.removeChild(node);
+    }
+    deleted = true;
+  });
+})();
+// add `data-at-shortcutkeys` attribute to <body> to resolve conflicts with JAWS
+// screen reader (see PR #262)
+(function(d) {
+  let res = {};
+  d.querySelectorAll('.remark-help-content table tr').forEach(tr => {
+    const t = tr.querySelector('td:nth-child(2)').innerText;
+    tr.querySelectorAll('td:first-child .key').forEach(key => {
+      const k = key.innerText;
+      if (/^[a-z]$/.test(k)) res[k] = t;  // must be a single letter (key)
+    });
+  });
+  d.body.setAttribute('data-at-shortcutkeys', JSON.stringify(res));
+})(document);
+(function() {
+  "use strict"
+  // Replace <script> tags in slides area to make them executable
+  var scripts = document.querySelectorAll(
+    '.remark-slides-area .remark-slide-container script'
+  );
+  if (!scripts.length) return;
+  for (var i = 0; i < scripts.length; i++) {
+    var s = document.createElement('script');
+    var code = document.createTextNode(scripts[i].textContent);
+    s.appendChild(code);
+    var scriptAttrs = scripts[i].attributes;
+    for (var j = 0; j < scriptAttrs.length; j++) {
+      s.setAttribute(scriptAttrs[j].name, scriptAttrs[j].value);
+    }
+    scripts[i].parentElement.replaceChild(s, scripts[i]);
+  }
+})();
+(function() {
+  var links = document.getElementsByTagName('a');
+  for (var i = 0; i < links.length; i++) {
+    if (/^(https?:)?\/\//.test(links[i].getAttribute('href'))) {
+      links[i].target = '_blank';
+    }
+  }
+})();
+// adds .remark-code-has-line-highlighted class to <pre> parent elements
+// of code chunks containing highlighted lines with class .remark-code-line-highlighted
+(function(d) {
+  const hlines = d.querySelectorAll('.remark-code-line-highlighted');
+  const preParents = [];
+  const findPreParent = function(line, p = 0) {
+    if (p > 1) return null; // traverse up no further than grandparent
+    const el = line.parentElement;
+    return el.tagName === "PRE" ? el : findPreParent(el, ++p);
+  };
+
+  for (let line of hlines) {
+    let pre = findPreParent(line);
+    if (pre && !preParents.includes(pre)) preParents.push(pre);
+  }
+  preParents.forEach(p => p.classList.add("remark-code-has-line-highlighted"));
+})(document);</script>
+
+  </body>
+</html>
